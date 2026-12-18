@@ -71,3 +71,9 @@ Investigate failures using the actual logs rather than a fixed retry sequence.
 If export fails, preserve the archive so a retry does not require another build.
 An empty identity list or trust error can reflect sandbox restrictions rather than missing signing assets.
 Apple's `PLA Update available` error means the account holder needs to review a pending Developer Program agreement.
+
+## Unsigned IPA
+
+1. Build the Release app for a physical iOS device with Xcode signing disabled. Arbor’s Python build phase calls `codesign` directly. In a temporary copy of the checkout, skip that call and keep the runtime and framework installation steps.
+2. Stage the app under `Payload/<AppName>.app`. Strip any existing code signatures from bundled binaries, including prebuilt frameworks. Remove signing metadata and embedded provisioning profiles, then zip the `Payload` directory as an IPA.
+3. Extract the finished IPA. Confirm each expected extension and its executable are present, including Arbor’s share extension. Check every architecture of every Mach-O binary for the absence of `LC_CODE_SIGNATURE`, and confirm the bundle contains no signature directories or provisioning profiles.
