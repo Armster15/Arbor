@@ -786,18 +786,43 @@ private struct FullScreenLyricsPlaybackControls: View {
                 scrubberTime = timeline.currentTime
             }
 
-            Button(action: {
-                if playback.isPlaying {
-                    audioPlayer.pause()
-                } else {
-                    audioPlayer.play()
+            HStack(spacing: 24) {
+                Button {
+                    audioPlayer.seek(to: 0)
+                } label: {
+                    Image(systemName: "backward.end.fill")
+                        .font(.system(size: 28))
+                        .scaleEffect(x: 0.85, y: 1)
+                        .foregroundColor(Color("PrimaryBg"))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
-            }) {
-                Image(systemName: playback.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                    .font(.system(size: 56))
-                    .foregroundColor(Color("PrimaryBg"))
+                .accessibilityLabel("Restart track")
+
+                Button(action: {
+                    if playback.isPlaying {
+                        audioPlayer.pause()
+                    } else {
+                        audioPlayer.play()
+                    }
+                }) {
+                    Image(systemName: playback.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                        .font(.system(size: 56))
+                        .foregroundColor(Color("PrimaryBg"))
+                }
+                .accessibilityLabel(playback.isPlaying ? "Pause" : "Play")
+
+                Button {
+                    audioPlayer.stop()
+                } label: {
+                    Image(systemName: "stop.fill")
+                        .font(.system(size: 28))
+                        .foregroundColor(Color("PrimaryBg"))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Stop")
             }
-            .accessibilityLabel(playback.isPlaying ? "Pause" : "Play")
         }
     }
 }
