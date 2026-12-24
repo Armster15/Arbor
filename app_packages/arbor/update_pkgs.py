@@ -1,7 +1,9 @@
 import importlib.metadata as metadata
 import shutil
+import sys
 import tempfile
 import traceback
+from functools import cache
 from pathlib import Path
 
 from packaging.requirements import Requirement
@@ -18,6 +20,7 @@ application_support_dir = Path.home() / "Library" / "Application Support"
 python_modules_dir = root_dir / "python_modules"
 updated_python_modules_dir = application_support_dir / "updated_python_modules"
 requirements_txt_path = root_dir / "requirements.txt"
+dependency_fingerprint = root_dir / "dependency-fingerprint.txt"
 
 
 def update_pkgs() -> bool:
@@ -48,6 +51,9 @@ def update_pkgs() -> bool:
             if result != 0:
                 return False
 
+            # Save the current bundle’s fingerprint so startup can detect changes after an app upgrade.
+            shutil.copyfile(dependency_fingerprint, staged_dir / dependency_fingerprint.name)
+
             # no "else" is needed because on the first update there is nothing to back up
             if updated_python_modules_dir.exists():
                 updated_python_modules_dir.replace(backup_dir)
@@ -75,6 +81,8 @@ def delete_updated_pkgs():
         shutil.rmtree(updated_python_modules_dir)
 
 
+# Updates on disk only take effect after a restart.
+@cache
 def get_dependency_versions() -> list[dict]:
     def _parse_requirements(path: Path) -> list[str]:
         names: list[str] = []
@@ -106,7 +114,12 @@ def get_dependency_versions() -> list[dict]:
 
     requirement_names = _parse_requirements(requirements_txt_path)
     base_versions = _versions_for_path(python_modules_dir)
-    updated_versions = _versions_for_path(updated_python_modules_dir)
+    # Files left behind by a failed cleanup are not on Python's search path.
+    updated_versions = (
+        _versions_for_path(updated_python_modules_dir)
+        if str(updated_python_modules_dir) in sys.path
+        else {}
+    )
 
     output: list[dict] = []
 
