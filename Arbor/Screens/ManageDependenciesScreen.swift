@@ -29,14 +29,16 @@ private struct DependencyUpdateResponse: Decodable {
 }
 
 struct ManageDependenciesScreen: View {
+    @AppStorage("dependencyCleanupError") private var cleanupError: String?
     @State private var dependencyInfo: [DependencyInfo] = []
+    @State private var restartRequired = false
     @State private var updateStatus: DependencyUpdateStatus = .idle
     @State private var updateLog: String?
     @State private var isLoadingVersions = false
     @State private var isDisclosureExpanded = false
     @State private var showDeleteConfirm = false
     @State private var showRestartPrompt = false
-    @State private var restartRequired = false
+    @State private var deletionError: String?
     @State private var showRawDate = false
     @State private var lastUpdatedDate: Date?
     @State private var hasUpdatedDependencies = false
@@ -57,14 +59,26 @@ struct ManageDependenciesScreen: View {
             }
 
             Section {
-                lastUpdatedRow
-                    .listRowBackground(Color("SecondaryBg"))
+                if let cleanupError {
+                    Text("Arbor couldn’t delete the old packages. The bundled versions are active.\n\n\(deletionError ?? cleanupError)")
+                        .foregroundStyle(.secondary)
+                        .listRowBackground(Color("SecondaryBg"))
+                } else {
+                    lastUpdatedRow
+                        .listRowBackground(Color("SecondaryBg"))
+                }
 
                 updateActionRow
                     .listRowBackground(Color("SecondaryBg"))
 
                 updateResultRow
                     .listRowBackground(Color("SecondaryBg"))
+
+                if let deletionError, cleanupError == nil {
+                    Text("Deletion failed. \(deletionError)")
+                        .foregroundStyle(.red)
+                        .listRowBackground(Color("SecondaryBg"))
+                }
 
                 deleteUpdatedRow
                     .listRowBackground(Color("SecondaryBg"))
@@ -121,7 +135,11 @@ struct ManageDependenciesScreen: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This will remove any updated packages and require a restart.")
+            if cleanupError != nil {
+                Text("This will remove the unused files. No restart is needed.")
+            } else {
+                Text("This will remove any updated packages and require a restart.")
+            }
         }
         .alert("Restart Required", isPresented: $showRestartPrompt) {
             Button("Restart Now", role: .destructive) {
@@ -165,7 +183,7 @@ struct ManageDependenciesScreen: View {
             }
         }
         .tint(.blue)
-        .disabled(updateStatus == .running)
+        .disabled(isLoadingVersions || updateStatus == .running)
     }
 
     @ViewBuilder
@@ -200,9 +218,9 @@ struct ManageDependenciesScreen: View {
         Button(role: .destructive) {
             showDeleteConfirm = true
         } label: {
-            Text("Delete updated dependencies")
+            Text(cleanupError == nil ? "Delete updated dependencies" : "Retry deletion")
         }
-        .disabled(!hasUpdatedDependencies || updateStatus == .running)
+        .disabled(isLoadingVersions || !hasUpdatedDependencies || updateStatus == .running)
     }
 
     private func dependencyRow(_ dependency: DependencyInfo) -> some View {
@@ -212,7 +230,8 @@ struct ManageDependenciesScreen: View {
 
             Spacer()
 
-            if let updatedVersion = dependency.updatedVersion,
+            if cleanupError == nil,
+               let updatedVersion = dependency.updatedVersion,
                updatedVersion != dependency.baseVersion {
                 HStack(spacing: 6) {
                     if let baseVersion = dependency.baseVersion {
@@ -246,7 +265,6 @@ result = json.dumps(get_dependency_versions())
             guard let result,
                   let data = result.data(using: .utf8),
                   let decoded = try? JSONDecoder().decode([DependencyInfo].self, from: data) else {
-                dependencyInfo = []
                 return
             }
             dependencyInfo = decoded
@@ -275,6 +293,8 @@ result = json.dumps({"success": success, "log": log})
             refreshUpdateMetadata()
             loadDependencyVersions()
             if decoded.success {
+                cleanupError = nil
+                deletionError = nil
                 restartRequired = true
                 showRestartPrompt = true
             }
@@ -284,16 +304,26 @@ result = json.dumps({"success": success, "log": log})
     private func deleteUpdatedDependencies() {
         let code = """
 from arbor import delete_updated_pkgs
-delete_updated_pkgs()
-result = "ok"
+try:
+    delete_updated_pkgs()
+    result = "ok"
+except OSError as error:
+    result = str(error)
 """
-        pythonExecAndGetStringAsync(code, "result") { _ in
-            hasUpdatedDependencies = false
-            lastUpdatedDate = nil
+        pythonExecAndGetStringAsync(code, "result") { result in
             refreshUpdateMetadata()
+            guard result == "ok" else {
+                deletionError = result == nil || result == "" ? "Arbor couldn’t complete the deletion." : result
+                return
+            }
+            deletionError = nil
             loadDependencyVersions()
-            restartRequired = true
-            showRestartPrompt = true
+            if cleanupError != nil {
+                cleanupError = nil
+            } else {
+                restartRequired = true
+                showRestartPrompt = true
+            }
         }
     }
 

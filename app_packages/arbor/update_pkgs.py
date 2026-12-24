@@ -18,6 +18,7 @@ application_support_dir = Path.home() / "Library" / "Application Support"
 python_modules_dir = root_dir / "python_modules"
 updated_python_modules_dir = application_support_dir / "updated_python_modules"
 requirements_txt_path = root_dir / "requirements.txt"
+dependency_fingerprint = root_dir / "dependency-fingerprint.txt"
 
 
 def update_pkgs() -> bool:
@@ -47,6 +48,9 @@ def update_pkgs() -> bool:
 
             if result != 0:
                 return False
+
+            # Save the current bundle’s fingerprint so startup can detect changes after an app upgrade.
+            shutil.copyfile(dependency_fingerprint, staged_dir / dependency_fingerprint.name)
 
             # no "else" is needed because on the first update there is nothing to back up
             if updated_python_modules_dir.exists():

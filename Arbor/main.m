@@ -245,14 +245,31 @@ int start_python_runtime(int argc, char *argv[]) {
                          @"app_packages",
                          module_attr);
 
-            // Add updated_python_modules from Application Support before python_modules to take priority.
+            // Load manual updates first only if the dependency fingerprint still matches.
             app_support_root = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory,
                                                                     NSUserDomainMask,
                                                                     YES) firstObject];
             app_support_path = [NSString stringWithFormat:@"%@/updated_python_modules",
                                 app_support_root,
                                 nil];
-            add_site_dir(app_support_path, @"updated_python_modules", module_attr);
+            NSFileManager *files = NSFileManager.defaultManager;
+            NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+            [defaults removeObjectForKey:@"dependencyCleanupError"];
+            if ([files fileExistsAtPath:app_support_path]) {
+                NSString *fingerprintFile = @"dependency-fingerprint.txt";
+                NSData *currentFingerprint = [files contentsAtPath:[resourcePath stringByAppendingPathComponent:fingerprintFile]];
+                NSData *savedFingerprint = [files contentsAtPath:[app_support_path stringByAppendingPathComponent:fingerprintFile]];
+                if (currentFingerprint && [currentFingerprint isEqualToData:savedFingerprint]) {
+                    add_site_dir(app_support_path, @"updated_python_modules", module_attr);
+                } else if (currentFingerprint) {
+                    // Discard manual updates if their saved fingerprint is missing or differs.
+                    NSError *error = nil;
+                    if (![files removeItemAtPath:app_support_path error:&error]) {
+                        [defaults setObject:error.localizedDescription forKey:@"dependencyCleanupError"];
+                        NSLog(@"Could not remove manual Python dependency updates: %@", error);
+                    }
+                }
+            }
 
             // Adding python_modules to sys.path and executing any .pth files in that directory.
             add_site_dir([NSString stringWithFormat:@"%@/python_modules", resourcePath, nil],
