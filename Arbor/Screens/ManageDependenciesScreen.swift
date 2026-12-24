@@ -304,14 +304,14 @@ result = json.dumps({"success": success, "log": log})
 from arbor import delete_updated_pkgs
 try:
     delete_updated_pkgs()
-    result = ""
+    result = "ok"
 except OSError as error:
     result = str(error)
 """
         pythonExecAndGetStringAsync(code, "result") { result in
             refreshUpdateMetadata()
-            guard result == "" else {
-                deletionError = result ?? "Arbor couldn’t complete the deletion."
+            guard result == "ok" else {
+                deletionError = result == nil || result == "" ? "Arbor couldn’t complete the deletion." : result
                 return
             }
             deletionError = nil
