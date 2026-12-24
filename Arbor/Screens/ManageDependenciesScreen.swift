@@ -101,7 +101,7 @@ struct ManageDependenciesScreen: View {
                         }
                     }
                 } label: {
-                    Text("Active Versions")
+                    Text("Installed Versions")
                         .foregroundColor(Color("PrimaryText"))
                         .font(.headline)
                 }
@@ -230,7 +230,8 @@ struct ManageDependenciesScreen: View {
 
             Spacer()
 
-            if let updatedVersion = dependency.updatedVersion,
+            if cleanupError == nil,
+               let updatedVersion = dependency.updatedVersion,
                updatedVersion != dependency.baseVersion {
                 HStack(spacing: 6) {
                     if let baseVersion = dependency.baseVersion {
@@ -290,6 +291,7 @@ result = json.dumps({"success": success, "log": log})
             updateLog = decoded.log
             updateStatus = decoded.success ? .success : .failure
             refreshUpdateMetadata()
+            loadDependencyVersions()
             if decoded.success {
                 cleanupError = nil
                 deletionError = nil
@@ -315,6 +317,7 @@ except OSError as error:
                 return
             }
             deletionError = nil
+            loadDependencyVersions()
             if cleanupError != nil {
                 cleanupError = nil
             } else {

@@ -1,9 +1,7 @@
 import importlib.metadata as metadata
 import shutil
-import sys
 import tempfile
 import traceback
-from functools import cache
 from pathlib import Path
 
 from packaging.requirements import Requirement
@@ -81,8 +79,6 @@ def delete_updated_pkgs():
         shutil.rmtree(updated_python_modules_dir)
 
 
-# Updates on disk only take effect after a restart.
-@cache
 def get_dependency_versions() -> list[dict]:
     def _parse_requirements(path: Path) -> list[str]:
         names: list[str] = []
@@ -114,12 +110,7 @@ def get_dependency_versions() -> list[dict]:
 
     requirement_names = _parse_requirements(requirements_txt_path)
     base_versions = _versions_for_path(python_modules_dir)
-    # Files left behind by a failed cleanup are not on Python's search path.
-    updated_versions = (
-        _versions_for_path(updated_python_modules_dir)
-        if str(updated_python_modules_dir) in sys.path
-        else {}
-    )
+    updated_versions = _versions_for_path(updated_python_modules_dir)
 
     output: list[dict] = []
 
